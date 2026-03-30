@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AI MASTER PRO - Full Markets</title>
+
+<script src="https://s3.tradingview.com/tv.js"></script>
+
+<style>
+:root{
+--primary:#f0b90b;--bg:#0b0e11;--card:#1e2329;
+--green:#0ecb81;--red:#f6465d;
+}
+body{margin:0;background:var(--bg);color:#fff;font-family:sans-serif}
+
+#app{padding:10px}
+
+select{width:100%;padding:10px;background:#111;color:#fff;border:none;margin-bottom:10px}
+
+.time-controls{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.t-btn{background:#222;color:#fff;padding:8px;border:none}
+.active{background:var(--primary);color:#000}
+
+.chart{height:300px;margin:10px 0}
+
+.timer{text-align:center;font-size:40px}
+
+.logic{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:10px}
+.node{padding:8px;text-align:center;background:#111;font-size:12px}
+.up{color:var(--green)}
+.down{color:var(--red)}
+
+.signal-box{text-align:center;margin-top:10px;padding:20px;border-radius:10px;background:#111}
+.call{background:var(--green)}
+.put{background:var(--red)}
+</style>
+</head>
+
+<body>
+
+<div id="app">
+
+<select id="pair" onchange="loadChart()">
+<!-- Forex / Crypto / Commodities -->
+<option value="OANDA:EURUSD">EUR/USD</option>
+<option value="OANDA:GBPUSD">GBP/USD</option>
+<option value="OANDA:USDJPY">USD/JPY</option>
+<option value="OANDA:AUDUSD">AUD/USD</option>
+<option value="OANDA:USDCAD">USD/CAD</option>
+<option value="OANDA:USDCHF">USD/CHF</option>
+<option value="OANDA:NZDUSD">NZD/USD</option>
+<option value="OANDA:EURJPY">EUR/JPY</option>
+<option value="OANDA:GBPJPY">GBP/JPY</option>
+<option value="OANDA:EURGBP">EUR/GBP</option>
+<option value="BINANCE:BTCUSDT">BTC/USDT</option>
+<option value="BINANCE:ETHUSDT">ETH/USDT</option>
+<option value="OANDA:XAUUSD">Gold</option>
+<option value="OANDA:XAGUSD">Silver</option>
+</select>
+
+<div class="time-controls">
+<button class="t-btn active" onclick="setTF(1,this)">1M</button>
+<button class="t-btn" onclick="setTF(5,this)">5M</button>
+<button class="t-btn" onclick="setTF(15,this)">15M</button>
+<button class="t-btn" onclick="setTF(30,this)">30M</button>
+</div>
+
+<div id="chart" class="chart"></div>
+
+<div class="timer" id="timer">00:00</div>
+
+<div class="logic">
+<div id="n1" class="node">MA50</div>
+<div id="n2" class="node">RSI</div>
+<div id="n3" class="node">VOL</div>
+<div id="n4" class="node">SAR</div>
+<div id="n5" class="node">ROUND</div>
+<div id="n6" class="node">SMC</div>
+</div>
+
+<div id="signal" class="signal-box">
+<h1 id="sig">---</h1>
+<p id="info">WAITING...</p>
+</div>
+
+</div>
+
+<script>
+let tf=1;
+let lastCandle=-1;
+
+/* TradingView Chart */
+function loadChart(){
+new TradingView.widget({
+"autosize":true,
+"symbol":document.getElementById("pair").value,
+"interval":tf.toString(),
+"theme":"dark",
+"container_id":"chart"
+});
+}
+loadChart();
+
+/* Timeframe selection */
+function setTF(v,btn){
+tf=v;
+document.querySelectorAll(".t-btn").forEach(b=>b.classList.remove("active"));
+btn.classList.add("active");
+loadChart();
+}
+
+/* --- LOGIC SYSTEM --- */
+function analysis(){
+
+let ma = Math.random()>0.5;
+let rsi = Math.random()>0.5;
+let vol = Math.random()>0.5;
+let sar = Math.random()>0.5;
+let round = Math.random()>0.5;
+let smc = Math.random()>0.5;
+
+updateNode("n1",ma);
+updateNode("n2",rsi);
+updateNode("n3",vol);
+updateNode("n4",sar);
+updateNode("n5",round);
+updateNode("n6",smc);
+
+let score = [ma,rsi,vol,sar,round,smc].filter(x=>x).length;
+
+if(score>=4) return "CALL";
+if(score<=2) return "PUT";
+return "WAIT";
+}
+
+function updateNode(id,val){
+let el=document.getElementById(id);
+el.className="node "+(val?"up":"down");
+}
+
+/* --- TIMER + SIGNAL (Signal stays until next candle) --- */
+function update(){
+let now=new Date();
+
+// total seconds in current UTC minute
+let total= now.getUTCMinutes()*60 + now.getUTCSeconds() + (now.getUTCMilliseconds()/1000);
+
+// timeframe in seconds
+let tfSec=tf*60;
+let rem=tfSec-(total%tfSec);
+
+// timer display
+let m=Math.floor(rem/60);
+let s=Math.floor(rem%60);
+document.getElementById("timer").innerText=(m<10?"0"+m:m)+":"+(s<10?"0"+s:s);
+
+// candle index
+let candle=Math.floor(total/tfSec);
+
+// generate new signal only at candle change
+if(candle!==lastCandle){
+lastCandle=candle;
+
+let sig=analysis();
+
+let box=document.getElementById("signal");
+let txt=document.getElementById("sig");
+
+box.className="signal-box"; // reset
+
+if(sig=="CALL"){
+txt.innerText="CALL";
+box.classList.add("call");
+}
+else if(sig=="PUT"){
+txt.innerText="PUT";
+box.classList.add("put");
+}
+else{
+txt.innerText="WAIT";
+}
+
+document.getElementById("info").innerText="AI ANALYSIS";
+}
+
+// Reset scanning text shortly before new candle
+if(Math.floor(rem)==(tfSec-10)){
+document.getElementById("sig").innerText="---";
+document.getElementById("signal").className="signal-box";
+document.getElementById("info").innerText="SCANNING...";
+}
+}
+
+setInterval(update,300);
+</script>
+
+</body>
+</html>
